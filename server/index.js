@@ -8,6 +8,7 @@ import { WebSocketServer } from 'ws';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
+const workspaceDir = path.resolve(process.env.CODEX_WORKSPACE || rootDir);
 const distDir = path.join(rootDir, 'dist');
 const port = Number(process.env.PORT ?? 8787);
 const accessToken = process.env.CODEX_XEDOC_TOKEN ?? '';
@@ -33,7 +34,7 @@ class CodexBridge {
     this.threadByConversation = new Map();
     this.ready = false;
     this.proc = spawn('codex', ['app-server'], {
-      cwd: rootDir,
+      cwd: workspaceDir,
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
     });
@@ -169,7 +170,7 @@ class CodexBridge {
     if (!threadId) {
       const thread = await this.request('thread/start', {
         model: options.model,
-        cwd: options.cwd,
+        cwd: workspaceDir,
         sandbox: options.sandbox,
       });
       threadId = thread?.thread?.id;
@@ -181,7 +182,7 @@ class CodexBridge {
     await this.request('turn/start', {
       threadId,
       input: [{ type: 'text', text: payload.input }],
-      cwd: options.cwd,
+      cwd: workspaceDir,
       model: options.model,
       effort: options.effort,
       sandbox: options.sandbox,
@@ -257,6 +258,9 @@ function safeConversationId(raw) {
   }
 }
 
-server.listen(port, () => {
+if (!accessToken.trim() || accessToken === 'change-me') {
+  throw new Error('Configure CODEX_XEDOC_TOKEN before starting the server');
+}
+server.listen(port, '127.0.0.1', () => {
   console.log(`Codex Xedoc listening on http://localhost:${port}`);
 });
